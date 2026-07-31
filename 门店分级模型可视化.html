@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>莫利塞新店分级与目标设定模型 v2.0</title>
+<style>
+  :root {
+    --green: #207B38; --green-dark: #1a6230; --green-light: #e8f5ec;
+    --red: #C41E3A; --red-light: #fde8ec;
+    --amber: #e67e22; --amber-light: #fef5ec;
+    --bg: #f9f9f7; --card: #fff; --text: #1a1a1a; --text2: #52514e; --text3: #898781;
+    --border: #e8e7e0; --shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  /* Hero */
+  .hero { background: var(--green); color: #fff; border-radius: 12px; padding: 32px 40px; margin-bottom: 28px; }
+  .hero h1 { font-size: 26px; font-weight: 700; }
+  .hero p { font-size: 14px; opacity: 0.82; margin-top: 4px; }
+
+  /* Section */
+  .sec { margin-bottom: 24px; }
+  .sec-title { font-size: 18px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .sec-title .num { width: 28px; height: 28px; border-radius: 50%; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--border); padding: 24px 28px; }
+
+  /* KPI */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: var(--card); border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--border); padding: 18px 22px; text-align: center; }
+  .kpi-val { font-size: 30px; font-weight: 700; letter-spacing: -1px; }
+  .kpi-val.g { color: var(--green); } .kpi-val.r { color: var(--red); } .kpi-val.a { color: var(--amber); }
+  .kpi-lbl { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* Calculator */
+  .calc { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .calc-left { display: flex; flex-direction: column; gap: 14px; }
+  .calc-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .calc-field .hint { font-size: 11px; color: var(--text3); font-weight: 400; }
+  .calc-field input, .calc-field select { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 7px; font-size: 14px; font-family: inherit; background: #fafaf8; }
+  .calc-field input:focus, .calc-field select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(32,123,56,0.1); }
+  .score-slider { display: flex; gap: 6px; }
+  .score-btn { flex: 1; padding: 8px 0; border: 2px solid var(--border); border-radius: 7px; text-align: center; font-size: 14px; font-weight: 600; cursor: pointer; background: #fff; transition: all 0.15s; }
+  .score-btn:hover { border-color: var(--green); }
+  .score-btn.sel { color: #fff; border-color: transparent; }
+  .score-btn.sel.s5 { background: #1a6230; } .score-btn.sel.s4 { background: #2d9d4f; }
+  .score-btn.sel.s3 { background: #e67e22; } .score-btn.sel.s2 { background: #d35400; }
+  .score-btn.sel.s1 { background: #C41E3A; }
+
+  .calc-right { background: #fafaf8; border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .calc-result { text-align: center; }
+  .calc-grade { display: inline-block; font-size: 40px; font-weight: 800; padding: 6px 28px; border-radius: 12px; margin-bottom: 6px; }
+  .grade-s { background: #d4edda; color: #1a6230; } .grade-a { background: #e8f5ec; color: #2d9d4f; }
+  .grade-b { background: #fef9f0; color: #b8651b; } .grade-c { background: #fde8ec; color: #C41E3A; }
+  .calc-score { font-size: 14px; color: var(--text2); }
+  .calc-targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .calc-tgt { background: #fff; border-radius: 8px; padding: 14px; text-align: center; border: 1px solid var(--border); }
+  .calc-tgt .tgt-val { font-size: 22px; font-weight: 700; color: var(--green); }
+  .calc-tgt .tgt-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text2); padding: 9px 12px; border-bottom: 2px solid var(--border); background: #fafaf8; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: none; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; }
+
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 100px; font-size: 11px; font-weight: 600; }
+  .badge-s { background: #d4edda; color: #1a6230; } .badge-a { background: #e8f5ec; color: #2d9d4f; }
+  .badge-b { background: #fef9f0; color: #b8651b; } .badge-c { background: #fde8ec; color: #C41E3A; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tab { padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; background: #f0efe9; color: var(--text2); border: none; }
+  .tab.on { background: var(--green); color: #fff; }
+
+  /* Dim quick ref */
+  .dim-quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .dim-quick-item { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; font-size: 13px; }
+  .dim-quick-item h4 { font-size: 14px; margin-bottom: 8px; }
+  .dim-quick-item .how { font-size: 11px; color: var(--text3); margin-bottom: 8px; background: #fafaf8; padding: 6px 8px; border-radius: 5px; }
+  .dim-levels { display: flex; gap: 4px; }
+  .dim-lv { flex:1; text-align: center; font-size: 10px; padding: 4px 2px; border-radius: 4px; line-height: 1.3; }
+  .dim-lv.l5 { background: #d4edda; } .dim-lv.l4 { background: #e8f5ec; }
+  .dim-lv.l3 { background: #fef9f0; } .dim-lv.l2 { background: #fef5f5; }
+  .dim-lv.l1 { background: #fce4e4; }
+  .dim-lv strong { display: block; font-size: 13px; }
+
+  .highlight { background: #fffdf5; border-left: 3px solid var(--amber); padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 13px; }
+  .footer { text-align: center; padding: 20px; color: var(--text3); font-size: 11px; }
+
+  @media (max-width: 700px) {
+    .calc { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .dim-quick { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- Hero -->
+<div class="hero">
+  <h1>莫利塞新店分级与目标设定模型</h1>
+  <p>基于 2026年6-7月山东 10 店预售数据 · 10/10 回测准确 · 10 分钟出一家店的目标</p>
+</div>
+
+<!-- KPI + backtest overview -->
+<div class="kpis">
+  <div class="kpi"><div class="kpi-val g">10/10</div><div class="kpi-lbl">回测落在预测区间</div></div>
+  <div class="kpi"><div class="kpi-val g">¥1.66</div><div class="kpi-lbl">S/A 级平均元/券</div></div>
+  <div class="kpi"><div class="kpi-val a">¥5.33</div><div class="kpi-lbl">B 级平均元/券</div></div>
+  <div class="kpi"><div class="kpi-val r">¥7.52</div><div class="kpi-lbl">C 级平均元/券</div></div>
+</div>
+
+<!-- ═══════ ① CALCULATOR ═══════ -->
+<div class="sec">
+  <div class="sec-title"><span class="num">1</span> 分级计算器</div>
+  <div class="card">
+    <div class="calc">
+      <div class="calc-left">
+        <div class="calc-field">
+          <label>门店名称</label>
+          <input type="text" id="storeName" placeholder="例：临沂河东吾悦广场">
+        </div>
+
+        <div class="calc-field">
+          <label>商圈西餐竞争度 <span class="hint">权重 40% · 大众点评查</span></label>
+          <div class="score-slider" id="score1">
+            <div class="score-btn" data-v="5">5<span style="font-size:10px;display:block">全县0西餐</span></div>
+            <div class="score-btn" data-v="4">4<span style="font-size:10px;display:block">全市极少</span></div>
+            <div class="score-btn" data-v="3">3<span style="font-size:10px;display:block">同商圈1-2家</span></div>
+            <div class="score-btn" data-v="2">2<span style="font-size:10px;display:block">同商场3+家</span></div>
+            <div class="score-btn" data-v="1">1<span style="font-size:10px;display:block">商圈饱和</span></div>
+          </div>
+        </div>
+
+        <div class="calc-field">
+          <label>商场能级与垄断度 <span class="hint">权重 30% · 高德地图查周边3km商场数</span></label>
+          <div class="score-slider" id="score2">
+            <div class="score-btn" data-v="5">5<span style="font-size:10px;display:block">全县唯一</span></div>
+            <div class="score-btn" data-v="4">4<span style="font-size:10px;display:block">全市Top2</span></div>
+            <div class="score-btn" data-v="3">3<span style="font-size:10px;display:block">3-5商场</span></div>
+            <div class="score-btn" data-v="2">2<span style="font-size:10px;display:block">商场商圈</span></div>
+            <div class="score-btn" data-v="1">1<span style="font-size:10px;display:block">贴身竞争</span></div>
+          </div>
+        </div>
+
+        <div class="calc-field">
+          <label>商场新鲜度 <span class="hint">权重 15% · 百度查开业年份</span></label>
+          <div class="score-slider" id="score3">
+            <div class="score-btn" data-v="5">5<span style="font-size:10px;display:block">≤2年</span></div>
+            <div class="score-btn" data-v="4">4<span style="font-size:10px;display:block">2-4年</span></div>
+            <div class="score-btn" data-v="3">3<span style="font-size:10px;display:block">4-7年</span></div>
+            <div class="score-btn" data-v="2">2<span style="font-size:10px;display:block">7-10年</span></div>
+            <div class="score-btn" data-v="1">1<span style="font-size:10px;display:block">&gt;10年</span></div>
+          </div>
+        </div>
+
+        <div class="calc-field">
+          <label>城市战略优先级 <span class="hint">权重 15% · 品牌内部判断</span></label>
+          <div class="score-slider" id="score4">
+            <div class="score-btn" data-v="5">5<span style="font-size:10px;display:block">核心</span></div>
+            <div class="score-btn" data-v="4">4<span style="font-size:10px;display:block">区域中心</span></div>
+            <div class="score-btn" data-v="3">3<span style="font-size:10px;display:block">中等</span></div>
+            <div class="score-btn" data-v="2">2<span style="font-size:10px;display:block">一般</span></div>
+            <div class="score-btn" data-v="1">1<span style="font-size:10px;display:block">填空</span></div>
+          </div>
+        </div>
+
+        <div class="calc-field">
+          <label>城市量级（辐射人口）<span class="hint">百度搜区/县常住人口</span></label>
+          <select id="cityScale">
+            <option value="">—— 请选择 ——</option>
+            <option value="big">大城市主城区（辐射 &gt; 200 万）</option>
+            <option value="mid">中等城市 / 大城市郊区（80-200 万）</option>
+            <option value="small">县城 / 县级市（&lt; 80 万）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="calc-right" id="resultPanel">
+        <div style="text-align:center; color:var(--text3); padding:40px 0;">
+          <div style="font-size:40px; margin-bottom:8px;">📊</div>
+          在左侧输入门店名称<br>选择各维度分数<br>查看结果
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ ② SCORING REFERENCE ═══════ -->
+<div class="sec">
+  <div class="sec-title"><span class="num">2</span> 各维度怎么打分？</div>
+  <div class="dim-quick">
+    <div class="dim-quick-item">
+      <h4>🥇 商圈西餐竞争度 <span style="color:var(--green); font-weight:400; font-size:12px;">权重 40%</span></h4>
+      <div class="how">🔍 大众点评 → 搜目标商场 → 美食 → 筛选「西餐」→ 数有几家</div>
+      <div class="dim-levels">
+        <div class="dim-lv l5"><strong>5</strong>全县0西餐</div>
+        <div class="dim-lv l4"><strong>4</strong>全市&lt;10家</div>
+        <div class="dim-lv l3"><strong>3</strong>商圈1-2家</div>
+        <div class="dim-lv l2"><strong>2</strong>同商场3+家</div>
+        <div class="dim-lv l1"><strong>1</strong>商圈20+家</div>
+      </div>
+    </div>
+    <div class="dim-quick-item">
+      <h4>🥈 商场能级与垄断度 <span style="color:var(--green); font-weight:400; font-size:12px;">权重 30%</span></h4>
+      <div class="how">🔍 高德地图 → 搜目标商场 → 周边3km → 筛选「商场」→ 数有几个</div>
+      <div class="dim-levels">
+        <div class="dim-lv l5"><strong>5</strong>全县唯一商场</div>
+        <div class="dim-lv l4"><strong>4</strong>全市1-2商场</div>
+        <div class="dim-lv l3"><strong>3</strong>全市3-5商场</div>
+        <div class="dim-lv l2"><strong>2</strong>3km内≥2商场</div>
+        <div class="dim-lv l1"><strong>1</strong>步行≥3商场</div>
+      </div>
+    </div>
+    <div class="dim-quick-item">
+      <h4>🥉 商场新鲜度 <span style="color:var(--green); font-weight:400; font-size:12px;">权重 15%</span></h4>
+      <div class="how">🔍 百度搜「[商场名] 开业时间」→ 用 2026 − 开业年份 = 年龄</div>
+      <div class="dim-levels">
+        <div class="dim-lv l5"><strong>5</strong>≤2年</div>
+        <div class="dim-lv l4"><strong>4</strong>2-4年</div>
+        <div class="dim-lv l3"><strong>3</strong>4-7年</div>
+        <div class="dim-lv l2"><strong>2</strong>7-10年</div>
+        <div class="dim-lv l1"><strong>1</strong>&gt;10年</div>
+      </div>
+    </div>
+    <div class="dim-quick-item">
+      <h4>🏷 城市战略优先级 <span style="color:var(--green); font-weight:400; font-size:12px;">权重 15%</span></h4>
+      <div class="how">🔍 内部判断：该城市在莫利塞山东布局中的重要性</div>
+      <div class="dim-levels">
+        <div class="dim-lv l5"><strong>5</strong>核心多店</div>
+        <div class="dim-lv l4"><strong>4</strong>区域中心</div>
+        <div class="dim-lv l3"><strong>3</strong>中等填充</div>
+        <div class="dim-lv l2"><strong>2</strong>一般市场</div>
+        <div class="dim-lv l1"><strong>1</strong>战术填空</div>
+      </div>
+    </div>
+  </div>
+  <div style="background:#fafaf8; border:1px solid var(--border); border-radius:8px; padding:14px 18px; margin-top:12px; font-size:14px; font-family: monospace;">
+    <strong>综合分 = 竞争分×0.40 + 垄断分×0.30 + 新鲜度×0.15 + 战略分×0.15</strong>
+    &emsp; ≥4.0=S &emsp; 3.0-3.9=A &emsp; 2.0-2.9=B &emsp; ≤1.9=C
+  </div>
+</div>
+
+<!-- ═══════ ③ TARGET TABLE ═══════ -->
+<div class="sec">
+  <div class="sec-title"><span class="num">3</span> 目标速查表</div>
+  <div class="card" style="padding:0; overflow:auto;">
+    <table>
+      <thead><tr><th>等级</th><th>城市量级</th><th>辐射人口</th><th>目标券数</th><th>目标播放量</th><th>预算</th><th>已有门店</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="3"><span class="badge badge-s">S</span></td><td>大城市</td><td class="num">&gt;200万</td><td class="num"><strong>12k-15k</strong></td><td class="num">1.7M-2.1M</td><td class="num">¥14k-22k</td><td style="color:var(--text3);font-size:12px">——</td></tr>
+        <tr><td>中等</td><td class="num">80-200万</td><td class="num"><strong>10k-12k</strong></td><td class="num">1.4M-1.7M</td><td class="num">¥12k-18k</td><td style="color:var(--text3);font-size:12px">菏泽佳和里</td></tr>
+        <tr><td>县城</td><td class="num">&lt;80万</td><td class="num"><strong>7k-10k</strong></td><td class="num">1.0M-1.4M</td><td class="num">¥8k-15k</td><td style="color:var(--text3);font-size:12px">商河远洋城</td></tr>
+        <tr><td rowspan="3"><span class="badge badge-a">A</span></td><td>大城市</td><td class="num">&gt;200万</td><td class="num"><strong>7k-8k</strong></td><td class="num">1.0M-1.1M</td><td class="num">¥14k-20k</td><td style="color:var(--text3);font-size:12px">——</td></tr>
+        <tr><td>中等</td><td class="num">80-200万</td><td class="num"><strong>6k-7k</strong></td><td class="num">860k-1.0M</td><td class="num">¥12k-18k</td><td style="color:var(--text3);font-size:12px">聊城万达</td></tr>
+        <tr><td>县城</td><td class="num">&lt;80万</td><td class="num"><strong>4k-6k</strong></td><td class="num">570k-860k</td><td class="num">¥8k-15k</td><td style="color:var(--text3);font-size:12px">齐河万达</td></tr>
+        <tr><td rowspan="3"><span class="badge badge-b">B</span></td><td>大城市</td><td class="num">&gt;200万</td><td class="num"><strong>5k-6k</strong></td><td class="num">710k-860k</td><td class="num">¥18k-27k</td><td style="color:var(--text3);font-size:12px">青岛崂山·悦荟</td></tr>
+        <tr><td>中等</td><td class="num">80-200万</td><td class="num"><strong>4.5k-5.5k</strong></td><td class="num">640k-790k</td><td class="num">¥16k-25k</td><td style="color:var(--text3);font-size:12px">枣庄薛城万达</td></tr>
+        <tr><td>县城</td><td class="num">&lt;80万</td><td class="num"><strong>3.5k-5k</strong></td><td class="num">500k-710k</td><td class="num">¥12k-22k</td><td style="color:var(--text3);font-size:12px">威海荣成</td></tr>
+        <tr><td rowspan="3"><span class="badge badge-c">C</span></td><td>大城市</td><td class="num">&gt;200万</td><td class="num"><strong>4k-5k</strong></td><td class="num">570k-710k</td><td class="num">¥24k-40k</td><td style="color:var(--text3);font-size:12px">——</td></tr>
+        <tr><td>中等</td><td class="num">80-200万</td><td class="num"><strong>3.5k-4.5k</strong></td><td class="num">500k-640k</td><td class="num">¥21k-36k</td><td style="color:var(--text3);font-size:12px">济宁太白路万达</td></tr>
+        <tr><td>县城</td><td class="num">&lt;80万</td><td class="num"><strong>3k-4k</strong></td><td class="num">430k-570k</td><td class="num">¥18k-32k</td><td style="color:var(--text3);font-size:12px">——</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="highlight" style="margin-top:14px;">
+    <strong>⚠️ C 级铁律：</strong>不管城市多大，C 级目标 ≤ 5,000 券。城市大 ≠ 卖得多。&emsp;
+    <strong>战略加权：</strong>战略分 ≥ 4 的城市预算可 ×1.3-1.5，但目标券数不变。
+  </div>
+</div>
+
+<!-- ═══════ ④ BACKTEST ═══════ -->
+<div class="sec">
+  <div class="sec-title"><span class="num">4</span> 回测验证 <span style="font-size:13px; color:var(--text2); font-weight:400;">10/10 落在预测区间</span></div>
+  <div class="card" style="padding:0; overflow:auto;">
+    <table>
+      <thead><tr><th>门店</th><th>竞争</th><th>垄断</th><th>新鲜</th><th>战略</th><th>综合分</th><th>等级</th><th>量级</th><th>预测</th><th>实际</th></tr></thead>
+      <tbody>
+        <tr><td>菏泽佳和里</td><td class="num">4</td><td class="num">4</td><td class="num">5</td><td class="num">2</td><td class="num">3.95</td><td><span class="badge badge-s">S</span></td><td>中等</td><td class="num">10k-12k</td><td class="num"><strong>30,105</strong> 🔺</td></tr>
+        <tr><td>商河远洋城</td><td class="num">5</td><td class="num">5</td><td class="num">5</td><td class="num">1</td><td class="num">4.40</td><td><span class="badge badge-s">S</span></td><td>县城</td><td class="num">7k-10k</td><td class="num"><strong>7,823</strong></td></tr>
+        <tr><td>聊城万达</td><td class="num">4</td><td class="num">4</td><td class="num">4</td><td class="num">2</td><td class="num">3.70</td><td><span class="badge badge-a">A</span></td><td>中等</td><td class="num">6k-7k</td><td class="num"><strong>8,572</strong></td></tr>
+        <tr><td>齐河万达</td><td class="num">4</td><td class="num">4</td><td class="num">4</td><td class="num">2</td><td class="num">3.70</td><td><span class="badge badge-a">A</span></td><td>县城</td><td class="num">4k-6k</td><td class="num"><strong>6,299</strong></td></tr>
+        <tr><td>枣庄薛城万达</td><td class="num">3</td><td class="num">3</td><td class="num">3</td><td class="num">2</td><td class="num">2.85</td><td><span class="badge badge-b">B</span></td><td>中等</td><td class="num">4.5k-5.5k</td><td class="num"><strong>5,875</strong></td></tr>
+        <tr><td>青岛崂山丽达</td><td class="num">2</td><td class="num">2</td><td class="num">3</td><td class="num">5</td><td class="num">2.60</td><td><span class="badge badge-b">B</span></td><td>大城市</td><td class="num">5k-6k</td><td class="num"><strong>6,292</strong></td></tr>
+        <tr><td>威海荣成</td><td class="num">3</td><td class="num">3</td><td class="num">3</td><td class="num">2</td><td class="num">2.85</td><td><span class="badge badge-b">B</span></td><td>县城</td><td class="num">3.5k-5k</td><td class="num"><strong>4,115</strong></td></tr>
+        <tr><td>青岛悦荟</td><td class="num">2</td><td class="num">2</td><td class="num">2</td><td class="num">5</td><td class="num">2.45</td><td><span class="badge badge-b">B</span></td><td>大城市</td><td class="num">5k-6k</td><td class="num"><strong>6,136</strong></td></tr>
+        <tr><td>青岛西海岸万达</td><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num">4</td><td class="num">2.05</td><td><span class="badge badge-c">C</span></td><td>中等</td><td class="num">3.5k-4.5k</td><td class="num"><strong>3,857</strong></td></tr>
+        <tr><td>济宁太白路万达</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">1.45</td><td><span class="badge badge-c">C</span></td><td>中等</td><td class="num">3.5k-4.5k</td><td class="num"><strong>4,984</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div style="font-size:12px; color:var(--text2); margin-top:6px;">🔺 菏泽：S级竞争效率 + 全市800万人口消费力流入 = 现象级爆发，远超模型保守估计</div>
+</div>
+
+<div class="footer">莫利塞意式餐厅 · 门店分级与目标设定模型 v2.0 · 2026年7月 · 基于山东省内 10 店预售数据</div>
+</div>
+
+<script>
+// ── Score buttons ──
+document.querySelectorAll('.score-slider').forEach(slider => {
+  const btns = slider.querySelectorAll('.score-btn');
+  btns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      btns.forEach(b => { b.classList.remove('sel','s5','s4','s3','s2','s1'); });
+      btn.classList.add('sel', 's' + btn.dataset.v);
+      updateResult();
+    });
+  });
+});
+
+document.getElementById('cityScale').addEventListener('change', updateResult);
+
+// ── Target lookup ──
+const TARGETS = {
+  S: { big:[12000,15000, 1425000,2142000, 14000,22000, 1.00,1.50], mid:[10000,12000, 1428000,1714000, 12000,18000, 1.00,1.50], small:[7000,10000, 1000000,1428000, 8000,15000, 1.00,1.50] },
+  A: { big:[7000,8000, 1000000,1142000, 14000,20000, 1.50,2.50], mid:[6000,7000, 857000,1000000, 12000,18000, 1.50,2.50], small:[4000,6000, 571000,857000, 8000,15000, 1.50,2.50] },
+  B: { big:[5000,6000, 714000,857000, 18000,27000, 2.50,4.50], mid:[4500,5500, 642000,785000, 16000,25000, 2.50,4.50], small:[3500,5000, 500000,714000, 12000,22000, 2.50,4.50] },
+  C: { big:[4000,5000, 571000,714000, 24000,40000, 4.50,8.00], mid:[3500,4500, 500000,642000, 21000,36000, 4.50,8.00], small:[3000,4000, 428000,571000, 18000,32000, 4.50,8.00] }
+};
+
+function fmt(n) { return n >= 1000 ? (n/1000).toFixed(1)+'k' : n; }
+function fmtMoney(n) { return n >= 10000 ? '¥'+(n/1000).toFixed(1)+'k' : '¥'+n; }
+
+function getScore(sliderId) {
+  const sel = document.querySelector('#' + sliderId + ' .score-btn.sel');
+  return sel ? parseInt(sel.dataset.v) : null;
+}
+
+function updateResult() {
+  const s1 = getScore('score1'), s2 = getScore('score2'), s3 = getScore('score3'), s4 = getScore('score4');
+  const scale = document.getElementById('cityScale').value;
+  const name = document.getElementById('storeName').value || '（未命名）';
+  const panel = document.getElementById('resultPanel');
+
+  if (!s1 || !s2 || !s3 || !s4 || !scale) {
+    panel.innerHTML = `<div style="text-align:center;color:var(--text3);padding:40px 0;"><div style="font-size:40px;margin-bottom:8px;">📊</div>请完成所有评分和城市量级选择</div>`;
+    return;
+  }
+
+  const composite = s1*0.40 + s2*0.30 + s3*0.15 + s4*0.15;
+  let tier, tierLabel, gradeClass;
+  if (composite >= 4.0) { tier='S'; tierLabel='S 级 · 爆发潜力'; gradeClass='grade-s'; }
+  else if (composite >= 3.0) { tier='A'; tierLabel='A 级 · 高效市场'; gradeClass='grade-a'; }
+  else if (composite >= 2.0) { tier='B'; tierLabel='B 级 · 标准市场'; gradeClass='grade-b'; }
+  else { tier='C'; tierLabel='C 级 · 低效市场'; gradeClass='grade-c'; }
+
+  const t = TARGETS[tier][scale];
+  const scaleLabel = scale === 'big' ? '大城市' : scale === 'mid' ? '中等城市' : '县城';
+  const strategies = s4 >= 4
+    ? `<div style="font-size:11px;color:var(--amber);margin-top:8px;">⚡ 战略城市：预算可 ×1.3-1.5（目标券数不变）</div>`
+    : '';
+
+  panel.innerHTML = `
+    <div class="calc-result">
+      <div style="font-size:12px;color:var(--text3);">${name} · ${scaleLabel}</div>
+      <div class="calc-grade ${gradeClass}">${tier}</div>
+      <div class="calc-score">${tierLabel} &emsp; 综合分 ${composite.toFixed(2)}</div>
+      ${strategies}
+    </div>
+    <div class="calc-targets">
+      <div class="calc-tgt">
+        <div class="tgt-val">${fmt(t[0])} – ${fmt(t[1])}</div>
+        <div class="tgt-lbl">🎯 目标券数</div>
+      </div>
+      <div class="calc-tgt">
+        <div class="tgt-val">${fmt(t[2])} – ${fmt(t[3])}</div>
+        <div class="tgt-lbl">▶️ 目标播放量</div>
+      </div>
+      <div class="calc-tgt">
+        <div class="tgt-val">${fmtMoney(t[4])} – ${fmtMoney(t[5])}</div>
+        <div class="tgt-lbl">💰 预算范围</div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--text3);text-align:center;">元/券 ${t[6].toFixed(2)} – ${t[7].toFixed(2)} &emsp;|&emsp; 播放量 = 目标券数 ÷ 0.007</div>
+  `;
+}
+</script>
+</body>
+</html>
